@@ -1,0 +1,61 @@
+name: aggiorna classifica
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: classifica
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: scarica e cifra
+        env:
+          url: ${{ secrets.DATI_URL }}
+          pass: ${{ secrets.PASSCODE }}
+          modo: ${{ github.event_name }}
+        run: |
+          cat > /tmp/a.mjs <<'fine'
+          import {readFileSync,writeFileSync} from "node:fs"
+          import {webcrypto as w} from "node:crypto"
+          const url=(process.env.url||"").trim(),pass=(process.env.pass||"").trim()
+          const basta=(t,n=1)=>{console.log(t);process.exit(n)}
+          const spento=t=>basta(t,process.env.modo=="workflow_dispatch"?1:0)
+          if(!url||!pass)basta("Mancano i secret DATI_URL o PASSCODE")
+          if(pass.length<8)basta("Il passcode deve avere almeno 8 caratteri")
+          const b=x=>Buffer.from(x).toString("base64"),u=x=>new Uint8Array(Buffer.from(x,"base64"))
+          const chiave=async s=>w.subtle.deriveKey({name:"PBKDF2",salt:s,iterations:600000,hash:"SHA-256"},await w.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]),{name:"AES-GCM",length:256},false,["encrypt","decrypt"])
+          let r,t
+          try{r=await fetch(url,{signal:AbortSignal.timeout(30000),cache:"no-store"});t=await r.text()}
+          catch(e){spento("Server spento o non raggiungibile: "+(e.cause?.code||e.name))}
+          let d
+          for(const l of t.split("\n").reverse()){
+            const i=l.indexOf('{"albero"')
+            if(i<0)continue
+            try{d=JSON.parse(l.slice(i,l.lastIndexOf("}")+1));if(d.g?.length)break;d=null}catch{d=null}
+          }
+          if(!d)spento(`Nessun dato, risposta ${r.status}: server spento, indirizzo sbagliato o file non ancora creato`)
+          try{
+            const f=JSON.parse(readFileSync("dati.json","utf8"))
+            const {quando,...o}=JSON.parse(new TextDecoder().decode(await w.subtle.decrypt({name:"AES-GCM",iv:u(f.v)},await chiave(u(f.s)),u(f.c))))
+            if(JSON.stringify(o)==JSON.stringify(d))basta("Niente di nuovo",0)
+          }catch{}
+          d.quando=Date.now()
+          const s=w.getRandomValues(new Uint8Array(16)),v=w.getRandomValues(new Uint8Array(12))
+          const c=await w.subtle.encrypt({name:"AES-GCM",iv:v},await chiave(s),new TextEncoder().encode(JSON.stringify(d)))
+          writeFileSync("dati.json",JSON.stringify({s:b(s),v:b(v),c:b(c)}))
+          console.log("Aggiornati "+d.g.length+" giocatori")
+          fine
+          node /tmp/a.mjs
+      - name: salva
+        run: |
+          git add dati.json 2>/dev/null || true
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name classifica
+          git config user.email classifica@users.noreply.github.com
+          git commit -qm "aggiorna dati"
+          git pull -q --rebase
+          git push -q
