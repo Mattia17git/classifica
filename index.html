@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Radici, la classifica</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#18241d;--sup:#21322a;--su2:#2b4035;--tx:#eef2e6;--sec:#a9bba9;--acc:#f2a7bd;--cuore:#ef5a5a;--lin:#3a5144}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif}
+main{width:min(720px,100%);margin:0 auto;padding:40px 16px 64px}
+h1,h2{font-family:"Pixelify Sans",system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(44px,12vw,72px)}
+h2{font-size:28px}
+p{margin:0}
+.sec{color:var(--sec)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+form,.admin{display:grid;gap:14px;margin-top:28px;max-width:420px}
+.admin{max-width:none}
+label{display:grid;gap:6px}
+input,textarea{width:100%;background:var(--sup);border:2px solid var(--lin);border-radius:4px;padding:12px 14px}
+textarea{min-height:150px;font:14px/1.4 ui-monospace,monospace}
+.vai{background:var(--acc);color:#2a1119;border:0;border-radius:4px;padding:12px 18px;font-weight:700;justify-self:start}
+.err{color:#ffb3a8;min-height:1.5em}
+.stato{margin:14px 0 28px}
+.tab{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--sup);padding:4px;border-radius:6px}
+.tab button{background:none;border:0;border-radius:4px;padding:10px 4px;color:var(--sec)}
+.tab button[aria-pressed=true]{background:var(--su2);color:var(--tx);font-weight:700}
+#cerca{margin:12px 0}
+ol{list-style:none;margin:0;padding:0}
+li{border-bottom:1px solid var(--lin)}
+.riga{width:100%;display:grid;grid-template-columns:34px 40px 1fr auto;gap:12px;align-items:center;background:none;border:0;padding:12px 4px;text-align:left}
+.riga:hover{background:var(--sup)}
+.pos{font:700 22px "Pixelify Sans",system-ui,sans-serif;color:var(--sec);text-align:center}
+li:first-child .pos.uno{color:var(--acc)}
+.nome{font-weight:700;overflow-wrap:anywhere;line-height:1.25}
+.nome small{display:block;font-weight:400;color:var(--sec);font-size:15px}
+.val{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.fac{width:40px;height:40px;border-radius:3px;display:block}
+.info{padding:4px 4px 20px 90px;display:grid;gap:10px}
+.cuori{display:flex;flex-wrap:wrap;gap:3px}
+.cuori svg{width:18px;height:16px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:0}
+dt{color:var(--sec)}
+dd{margin:0}
+.piede{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center}
+.link{background:none;border:0;padding:4px 0;color:var(--acc);text-decoration:underline}
+@media(max-width:480px){.info{padding-left:4px}.riga{grid-template-columns:26px 36px 1fr auto;gap:10px}.tab button{font-size:15px}}
+</style>
+</head>
+<body>
+<main>
+<section id="porta">
+<h1>Radici</h1>
+<p class="sec">La classifica è solo per chi gioca sul server.</p>
+<form id="entra">
+<label>Passcode<input id="pass" type="password" autocomplete="current-password" required></label>
+<button class="vai">Apri la classifica</button>
+<p class="err" id="errore" role="alert"></p>
+</form>
+</section>
+<section id="lista" hidden>
+<h1>Radici</h1>
+<p class="stato sec" id="stato"></p>
+<div class="tab" id="tab"></div>
+<input id="cerca" type="search" placeholder="Cerca un giocatore" aria-label="Cerca un giocatore">
+<ol id="righe"></ol>
+<p class="sec" id="vuoto" hidden>Nessun giocatore con questo nome.</p>
+<div class="piede sec"><span id="data"></span><button class="link" id="esci">Esci</button></div>
+</section>
+<section id="gestione" hidden>
+<h2>Aggiorna la classifica</h2>
+<div class="admin">
+<p class="sec">Scrivi <b>esporta</b> nella console del server, copia la riga che esce e incollala qui. I dati restano nel tuo browser: il file che scarichi è già cifrato.</p>
+<label>Riga copiata dalla console<textarea id="riga" spellcheck="false"></textarea></label>
+<label>Passcode per aprire la classifica (almeno 8 caratteri)<input id="nuovo" type="text" autocomplete="off"></label>
+<button class="vai" id="crea">Scarica dati.json</button>
+<p class="err" id="esito" role="status"></p>
+</div>
+</section>
+</main>
+<script>
+const $=i=>document.getElementById(i)
+const ess={terra:["Terra","#c99a5b"],raccolto:["Raccolto","#e3c84f"],marea:["Marea","#5fb7e0"],vento:["Vento","#c9e3dc"],brace:["Brace","#f0803c"]}
+const viste=[["d","Donato"],["p","Pietra"],["c","Cuori"],["l","Essenza"]]
+const giri=600000
+let dati=null,vista="d",aperto=null
+const num=n=>Number(n).toLocaleString("it-IT",{maximumFractionDigits:0})
+const b64=b=>{let s="";for(const x of new Uint8Array(b))s+=String.fromCharCode(x);return btoa(s)}
+const byte=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
+async function chiave(pass,sale){
+  const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"])
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt:sale,iterations:giri,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"])
+}
+async function cifra(obj,pass){
+  const s=crypto.getRandomValues(new Uint8Array(16)),v=crypto.getRandomValues(new Uint8Array(12))
+  const c=await crypto.subtle.encrypt({name:"AES-GCM",iv:v},await chiave(pass,s),new TextEncoder().encode(JSON.stringify(obj)))
+  return JSON.stringify({s:b64(s),v:b64(v),c:b64(c)})
+}
+async function apri(f,pass){
+  const t=await crypto.subtle.decrypt({name:"AES-GCM",iv:byte(f.v)},await chiave(pass,byte(f.s)),byte(f.c))
+  return JSON.parse(new TextDecoder().decode(t))
+}
+function leggi(t){
+  const a=t.indexOf('{"albero"'),z=t.lastIndexOf("}")
+  if(a<0||z<a)throw 0
+  const o=JSON.parse(t.slice(a,z+1).replace(/[\r\n]+/g,""))
+  if(!Array.isArray(o.g)||!o.g.length)throw 0
+  return o
+}
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function svg(w,h,c,pix){
+  const n="http://www.w3.org/2000/svg",s=document.createElementNS(n,"svg")
+  s.setAttribute("viewBox",`0 0 ${w} ${h}`);s.setAttribute("shape-rendering","crispEdges");s.setAttribute("aria-hidden","true")
+  for(const [x,y] of pix){const r=document.createElementNS(n,"rect");r.setAttribute("x",x);r.setAttribute("y",y);r.setAttribute("width",1);r.setAttribute("height",1);r.setAttribute("fill",c);s.append(r)}
+  return s
+}
+function faccia(g){
+  let h=2166136261
+  for(const c of g.n)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0
+  const p=[]
+  for(let y=0;y<6;y++)for(let x=0;x<3;x++){h=Math.imul(h^(h>>>13),1540483477)>>>0;if(h>>>16&1)p.push([x+1,y+1],[6-x,y+1])}
+  const s=svg(8,8,(ess[g.e]||["","#a9bba9"])[1],p)
+  s.setAttribute("class","fac");s.style.background="var(--su2)"
+  return s
+}
+const forma=["0110110","1111111","1111111","0111110","0011100","0001000"].flatMap((r,y)=>[...r].flatMap((c,x)=>c=="1"?[[x,y]]:[]))
+const cuore=on=>svg(7,6,on?"var(--cuore)":"var(--lin)",forma)
+const nomeess=g=>(ess[g.e]||[g.e])[0]
+const ordina=k=>[...dati.g].sort((a,b)=>b[k]-a[k]||(k=="l"?b.d-a.d:0)||a.n.localeCompare(b.n))
+const posto=(g,k)=>1+dati.g.filter(x=>x[k]>g[k]).length
+function info(g){
+  const d=el("div","info"),c=el("div","cuori")
+  c.setAttribute("role","img");c.setAttribute("aria-label",`${g.c} cuori su ${dati.max}`)
+  for(let i=0;i<dati.max;i++)c.append(cuore(i<g.c))
+  const l=el("dl")
+  for(const [a,b] of [["Essenza",`${nomeess(g)}, livello ${g.l} su 5`],["Cuori",`${g.c} su ${dati.max}`],["Donato all'albero",`${num(g.d)} punti, ${posto(g,"d")}° posto`],["Pietra minata",`${num(g.p)} blocchi, ${posto(g,"p")}° posto`]])l.append(el("dt","",a),el("dd","",b))
+  d.append(c,l)
+  return d
+}
+function disegna(){
+  $("tab").replaceChildren(...viste.map(([k,n])=>{const b=el("button","",n);b.type="button";b.setAttribute("aria-pressed",k==vista);b.onclick=()=>{vista=k;disegna()};return b}))
+  const q=$("cerca").value.trim().toLowerCase()
+  const r=ordina(vista).filter(g=>g.n.toLowerCase().includes(q))
+  $("righe").replaceChildren(...r.map(g=>{
+    const li=el("li"),b=el("button","riga"),n=el("span","nome",g.n),p=posto(g,vista)
+    b.type="button";b.setAttribute("aria-expanded",aperto==g.n)
+    n.append(el("small","",`${nomeess(g)} livello ${g.l}`))
+    const v={d:`${num(g.d)} punti`,p:`${num(g.p)} blocchi`,c:`${g.c} cuori`,l:`Livello ${g.l}`}[vista]
+    b.append(el("span","pos"+(p==1?" uno":""),p),faccia(g),n,el("span","val",v))
+    b.onclick=()=>{aperto=aperto==g.n?null:g.n;disegna()}
+    li.append(b)
+    if(aperto==g.n)li.append(info(g))
+    return li
+  }))
+  $("vuoto").hidden=r.length>0
+}
+function mostra(d){
+  dati=d
+  $("stato").textContent=`Albero al livello ${d.albero} su 5, capitolo ${d.capitolo}. Tocca un giocatore per vedere tutto.`
+  $("data").textContent="Aggiornata il "+new Date(d.quando).toLocaleString("it-IT",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})
+  $("porta").hidden=true;$("lista").hidden=false
+  disegna()
+}
+async function entra(pass,zitto){
+  let f
+  try{const r=await fetch("dati.json?t="+Date.now());if(!r.ok)throw 0;f=await r.json()}
+  catch{if(!zitto)$("errore").textContent="La classifica non è ancora stata caricata.";return}
+  try{
+    const d=await apri(f,pass)
+    try{localStorage.setItem("radici",pass)}catch{}
+    mostra(d)
+  }catch{
+    try{localStorage.removeItem("radici")}catch{}
+    $("errore").textContent=zitto?"Il passcode è cambiato, scrivi quello nuovo.":"Passcode sbagliato."
+  }
+}
+$("entra").onsubmit=async e=>{e.preventDefault();$("errore").textContent="Apro...";await entra($("pass").value.trim());if(dati)$("errore").textContent=""}
+$("cerca").oninput=disegna
+$("esci").onclick=()=>{try{localStorage.removeItem("radici")}catch{};dati=null;$("pass").value="";$("lista").hidden=true;$("porta").hidden=false}
+$("crea").onclick=async()=>{
+  const p=$("nuovo").value.trim()
+  let o
+  try{o=leggi($("riga").value)}catch{$("esito").textContent="La riga non va bene. Copiala tutta, da {\"albero\" fino all'ultima parentesi.";return}
+  if(p.length<8){$("esito").textContent="Il passcode deve avere almeno 8 caratteri.";return}
+  o.quando=Date.now()
+  const a=document.createElement("a")
+  a.href=URL.createObjectURL(new Blob([await cifra(o,p)],{type:"application/json"}));a.download="dati.json";a.click()
+  $("esito").textContent=`Fatto, ${o.g.length} giocatori. Ora carica dati.json su GitHub.`
+}
+function via(){
+  const g=location.hash=="#gestione"
+  $("gestione").hidden=!g;$("porta").hidden=g||!!dati;$("lista").hidden=g||!dati
+  if(!g&&!dati){let p;try{p=localStorage.getItem("radici")}catch{};if(p)entra(p,true)}
+}
+addEventListener("hashchange",via)
+via()
+</script>
+</body>
+</html>
