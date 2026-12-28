@@ -242,8 +242,10 @@ function mostra(d){
 }
 async function entra(pass,zitto){
   let f
-  try{const r=await fetch("dati.json?t="+Date.now());if(!r.ok)throw 0;f=await r.json()}
-  catch{if(!zitto)$("errore").textContent="La classifica non è ancora stata caricata.";return}
+  const qui=["dati.json"],h=location.hostname
+  if(h.endsWith(".github.io"))qui.unshift(`https://raw.githubusercontent.com/${h.split(".")[0]}/${location.pathname.split("/")[1]}/HEAD/dati.json`)
+  for(const u of qui){try{const r=await fetch(u+"?t="+Date.now());if(r.ok){f=await r.json();break}}catch{}}
+  if(!f){if(!zitto)$("errore").textContent="La classifica non è ancora stata caricata.";return}
   try{
     const d=await apri(f,pass)
     try{localStorage.setItem("radici",pass)}catch{}
