@@ -5,14 +5,16 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: classifica
+concurrency:
+  group: classifica
+  cancel-in-progress: true
 jobs:
   aggiorna:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v5
-      - name: scarica e cifra
+      - name: aggiorna finché il server è acceso
         env:
           url: ${{ secrets.DATI_URL }}
           pass: ${{ secrets.PASSCODE }}
@@ -23,7 +25,7 @@ jobs:
           import {webcrypto as w} from "node:crypto"
           const url=(process.env.url||"").trim(),pass=(process.env.pass||"").trim()
           const basta=(t,n=1)=>{console.log(t);process.exit(n)}
-          const spento=t=>basta(t,process.env.modo=="workflow_dispatch"?1:0)
+          const spento=t=>basta(t,3)
           if(!url||!pass)basta("Mancano i secret DATI_URL o PASSCODE")
           if(pass.length<8)basta("Il passcode deve avere almeno 8 caratteri")
           const b=x=>Buffer.from(x).toString("base64"),u=x=>new Uint8Array(Buffer.from(x,"base64"))
@@ -49,13 +51,23 @@ jobs:
           writeFileSync("dati.json",JSON.stringify({s:b(s),v:b(v),c:b(c)}))
           console.log("Aggiornati "+d.g.length+" giocatori")
           fine
-          node /tmp/a.mjs
-      - name: salva
-        run: |
-          git add dati.json 2>/dev/null || true
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name classifica
-          git config user.email classifica@users.noreply.github.com
-          git commit -qm "aggiorna dati"
-          git pull -q --rebase
-          git push -q
+          git config user.name Mattia_17
+          git config user.email 186071211+Mattia17git@users.noreply.github.com
+          giri=${giri:-18}
+          for i in $(seq 1 $giri); do
+            git fetch -q origin && git reset -q --hard '@{u}'
+            date
+            esito=0
+            node /tmp/a.mjs || esito=$?
+            if [ $esito = 3 ]; then
+              if [ $i = 1 ] && [ "$modo" = workflow_dispatch ]; then exit 1; fi
+              exit 0
+            fi
+            if [ $esito != 0 ]; then exit $esito; fi
+            git add dati.json
+            if ! git diff --cached --quiet; then
+              git commit -qm "aggiorna dati"
+              git push -q || echo "Riprovo al prossimo giro"
+            fi
+            if [ $i -lt $giri ]; then sleep ${pausa:-600}; fi
+          done
