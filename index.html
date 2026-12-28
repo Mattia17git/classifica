@@ -30,7 +30,16 @@ textarea{min-height:150px;font:14px/1.4 ui-monospace,monospace}
 .vai{background:var(--acc);color:#2a1119;border:0;border-radius:4px;padding:12px 18px;font-weight:700;justify-self:start}
 .err{color:#ffb3a8;min-height:1.5em}
 .stato{margin:14px 0 28px}
-.tab{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--sup);padding:4px;border-radius:6px}
+.tab{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--sup);padding:4px;border-radius:6px;margin-bottom:20px}
+.voci{display:flex;flex-wrap:wrap;gap:6px}
+.voci button{background:none;border:2px solid var(--lin);border-radius:4px;padding:6px 12px;color:var(--sec)}
+.voci button[aria-pressed=true]{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
+.rec{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:14px 4px}
+.barra{height:18px;background:var(--sup);border:2px solid var(--lin);border-radius:3px;margin:10px 0 6px}
+.barra i{display:block;height:100%;background:var(--acc)}
+.liv{display:grid;grid-template-columns:34px 1fr auto;gap:12px;padding:12px 4px;align-items:baseline;color:var(--sec)}
+.liv.si{color:var(--tx)}
+.sez{margin-top:36px}
 .tab button{background:none;border:0;border-radius:4px;padding:10px 4px;color:var(--sec)}
 .tab button[aria-pressed=true]{background:var(--su2);color:var(--tx);font-weight:700}
 #cerca{margin:12px 0}
@@ -70,9 +79,14 @@ dd{margin:0}
 <h1>Radici</h1>
 <p class="stato sec" id="stato"></p>
 <div class="tab" id="tab"></div>
+<div id="pag0">
+<div class="voci" id="voci"></div>
 <input id="cerca" type="search" placeholder="Cerca un giocatore" aria-label="Cerca un giocatore">
 <ol id="righe"></ol>
 <p class="sec" id="vuoto" hidden>Nessun giocatore con questo nome.</p>
+</div>
+<div id="pag1" hidden></div>
+<div id="pag2" hidden></div>
 <div class="piede sec"><span id="data"></span><button class="link" id="esci">Esci</button></div>
 </section>
 <section id="gestione" hidden>
@@ -89,7 +103,23 @@ dd{margin:0}
 <script>
 const $=i=>document.getElementById(i)
 const ess={terra:["Terra","#c99a5b"],raccolto:["Raccolto","#e3c84f"],marea:["Marea","#5fb7e0"],vento:["Vento","#c9e3dc"],brace:["Brace","#f0803c"]}
-const viste=[["d","Donato"],["p","Pietra"],["c","Cuori"],["l","Essenza"]]
+const unita=(n,a,b)=>`${num(n)} ${n==1?a:b}`
+const ore=t=>t<60?`${num(t)} min`:`${num(Math.floor(t/60))} h ${t%60?`${t%60} min`:""}`.trim()
+const viste=[
+["d","Donato",g=>unita(g.d,"punto","punti"),"Ha donato di più all'albero"],
+["p","Pietra",g=>unita(g.p,"blocco","blocchi"),"Ha minato più pietra"],
+["i","Diamanti",g=>unita(g.i,"minerale","minerali"),"Ha trovato più diamanti"],
+["m","Mostri",g=>unita(g.m,"ucciso","uccisi"),"Ha ucciso più mostri"],
+["b","Boss",g=>unita(g.b,"boss","boss"),"Ha partecipato a più boss"],
+["f","Pesca",g=>unita(g.f,"pesce","pesci"),"Ha pescato di più"],
+["t","Tempo",g=>ore(g.t),"Ha giocato più a lungo"],
+["c","Cuori",g=>unita(g.c,"cuore","cuori"),"Ha più cuori"],
+["l","Essenza",g=>`Livello ${g.l}`,"Ha l'Essenza più alta"],
+["x","Morti",g=>unita(g.x,"morte","morti"),"È morto più volte"]]
+const costi=[500,1500,3500,7000,12000]
+const doti=["Vicino all'albero ti curi da solo","Le Essenze salgono il 50% più in fretta","Morendo non perdi più livelli di Essenza","L'Essenza degli amici vicini vale come livello 2","2 cuori in regalo a tutti"]
+const pagine=["Classifiche","Record","Server"]
+let pagina=0
 const giri=600000
 let dati=null,vista="d",aperto=null
 const num=n=>Number(n).toLocaleString("it-IT",{maximumFractionDigits:0})
@@ -141,19 +171,59 @@ function info(g){
   c.setAttribute("role","img");c.setAttribute("aria-label",`${g.c} cuori su ${dati.max}`)
   for(let i=0;i<dati.max;i++)c.append(cuore(i<g.c))
   const l=el("dl")
-  for(const [a,b] of [["Essenza",`${nomeess(g)}, livello ${g.l} su 5`],["Cuori",`${g.c} su ${dati.max}`],["Donato all'albero",`${num(g.d)} punti, ${posto(g,"d")}° posto`],["Pietra minata",`${num(g.p)} blocchi, ${posto(g,"p")}° posto`]])l.append(el("dt","",a),el("dd","",b))
+  for(const [k,n,f] of viste){
+    const v=k=="l"?`${nomeess(g)}, livello ${g.l} su 5`:k=="c"?`${g.c} su ${dati.max}`:g[k]?`${f(g)}, ${posto(g,k)}° posto`:f(g)
+    l.append(el("dt","",n),el("dd","",v))
+  }
   d.append(c,l)
   return d
 }
+function bottoni(id,nomi,ora,fai){
+  $(id).replaceChildren(...nomi.map((n,i)=>{const b=el("button","",n);b.type="button";b.setAttribute("aria-pressed",i==ora);b.onclick=()=>{fai(i);disegna()};return b}))
+}
+function record(){
+  const o=el("ol")
+  for(const [k,n,f,t] of viste){
+    const top=Math.max(...dati.g.map(g=>g[k]))
+    if(!top)continue
+    const chi=ordina(k).filter(g=>g[k]==top),li=el("li","rec"),x=el("span","nome",chi.slice(0,3).map(g=>g.n).join(", ")+(chi.length>3?` e altri ${chi.length-3}`:""))
+    x.append(el("small","",t))
+    li.append(faccia(chi[0]),x,el("span","val",f(chi[0])))
+    o.append(li)
+  }
+  $("pag1").replaceChildren(o)
+}
+function server(){
+  const a=dati.albero,p=$("pag2"),o=el("ol"),e=el("ol","sez"),c=dati.capitolo
+  p.replaceChildren(el("h2","",a>=5?"Albero al livello massimo":`Albero al livello ${a}`))
+  if(a<5&&dati.punti!=null){
+    const b=el("div","barra"),i=el("i")
+    i.style.width=Math.min(100,dati.punti/costi[a]*100)+"%"
+    b.append(i);p.append(b,el("p","sec",`${num(dati.punti)} punti su ${num(costi[a])} per il livello ${a+1}`))
+  }
+  doti.forEach((t,i)=>{const li=el("li","liv"+(i<a?" si":""));li.append(el("span","pos",i+1),el("span","",t),el("span","",i<a?"Attivo":`${num(costi[i])} punti`));o.append(li)})
+  p.append(o)
+  const h=el("h2","sez",`Capitolo ${c}`)
+  p.append(h,el("p","sec",`Nether ${c>=2?"aperto":"chiuso fino al capitolo 2"}, End ${c>=3?"aperto":"chiuso fino al capitolo 3"}.`))
+  const conta=Object.keys(ess).map(k=>[k,dati.g.filter(g=>g.e==k)])
+  p.append(el("h2","sez","Essenze nel gruppo"))
+  e.style.marginTop="8px"
+  for(const [k,v] of conta){const li=el("li","rec");li.append(faccia({n:k,e:k}),el("span","nome",ess[k][0]),el("span","val",v.length));li.children[1].append(el("small","",v.map(g=>g.n).join(", ")||"Non ce l'ha nessuno"));e.append(li)}
+  p.append(e)
+}
 function disegna(){
-  $("tab").replaceChildren(...viste.map(([k,n])=>{const b=el("button","",n);b.type="button";b.setAttribute("aria-pressed",k==vista);b.onclick=()=>{vista=k;disegna()};return b}))
+  bottoni("tab",pagine,pagina,i=>pagina=i)
+  bottoni("voci",viste.map(v=>v[1]),viste.findIndex(v=>v[0]==vista),i=>vista=viste[i][0])
+  for(let i=0;i<3;i++)$("pag"+i).hidden=i!=pagina
+  if(pagina==1)return record()
+  if(pagina==2)return server()
   const q=$("cerca").value.trim().toLowerCase()
   const r=ordina(vista).filter(g=>g.n.toLowerCase().includes(q))
   $("righe").replaceChildren(...r.map(g=>{
     const li=el("li"),b=el("button","riga"),n=el("span","nome",g.n),p=posto(g,vista)
     b.type="button";b.setAttribute("aria-expanded",aperto==g.n)
     n.append(el("small","",`${nomeess(g)} livello ${g.l}`))
-    const v={d:`${num(g.d)} punti`,p:`${num(g.p)} blocchi`,c:`${g.c} cuori`,l:`Livello ${g.l}`}[vista]
+    const v=viste.find(v=>v[0]==vista)[2](g)
     b.append(el("span","pos"+(p==1?" uno":""),p),faccia(g),n,el("span","val",v))
     b.onclick=()=>{aperto=aperto==g.n?null:g.n;disegna()}
     li.append(b)
@@ -163,8 +233,9 @@ function disegna(){
   $("vuoto").hidden=r.length>0
 }
 function mostra(d){
+  for(const g of d.g)for(const [k] of viste)g[k]=Number(g[k])||0
   dati=d
-  $("stato").textContent=`Albero al livello ${d.albero} su 5, capitolo ${d.capitolo}. Tocca un giocatore per vedere tutto.`
+  $("stato").textContent=`${unita(d.g.length,"giocatore","giocatori")}, albero al livello ${d.albero} su 5, capitolo ${d.capitolo}.`
   $("data").textContent="Aggiornata il "+new Date(d.quando).toLocaleString("it-IT",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})
   $("porta").hidden=true;$("lista").hidden=false
   disegna()
