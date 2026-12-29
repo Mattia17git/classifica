@@ -30,7 +30,7 @@ textarea{min-height:150px;font:14px/1.4 ui-monospace,monospace}
 .vai{background:var(--acc);color:#2a1119;border:0;border-radius:4px;padding:12px 18px;font-weight:700;justify-self:start}
 .err{color:#ffb3a8;min-height:1.5em}
 .stato{margin:14px 0 28px}
-.tab{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--sup);padding:4px;border-radius:6px;margin-bottom:20px}
+.tab{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--sup);padding:4px;border-radius:6px;margin-bottom:20px}
 .voci{display:flex;flex-wrap:wrap;gap:6px}
 .voci button{background:none;border:2px solid var(--lin);border-radius:4px;padding:6px 12px;color:var(--sec)}
 .voci button[aria-pressed=true]{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
@@ -40,6 +40,7 @@ textarea{min-height:150px;font:14px/1.4 ui-monospace,monospace}
 .liv{display:grid;grid-template-columns:34px 1fr auto;gap:12px;padding:12px 4px;align-items:baseline;color:var(--sec)}
 .liv.si{color:var(--tx)}
 .sez{margin-top:36px}
+.tit{color:var(--acc)}
 .tab button{background:none;border:0;border-radius:4px;padding:10px 4px;color:var(--sec)}
 .tab button[aria-pressed=true]{background:var(--su2);color:var(--tx);font-weight:700}
 #cerca{margin:12px 0}
@@ -79,7 +80,8 @@ dd{margin:0}
 <h1>Radici</h1>
 <p class="stato sec" id="stato"></p>
 <div class="tab" id="tab"></div>
-<div id="pag0">
+<div id="pag3"></div>
+<div id="pag0" hidden>
 <div class="voci" id="voci"></div>
 <input id="cerca" type="search" placeholder="Cerca un giocatore" aria-label="Cerca un giocatore">
 <ol id="righe"></ol>
@@ -116,9 +118,10 @@ const viste=[
 ["c","Cuori",g=>unita(g.c,"cuore","cuori"),"Ha più cuori"],
 ["l","Essenza",g=>`Livello ${g.l}`,"Ha l'Essenza più alta"],
 ["x","Morti",g=>unita(g.x,"morte","morti"),"È morto più volte"]]
-const costi=[500,1500,3500,7000,12000]
+const costi=[500,1500,6000,15000,30000]
 const doti=["Vicino all'albero ti curi da solo","Le Essenze salgono il 50% più in fretta","Morendo non perdi più livelli di Essenza","L'Essenza degli amici vicini vale come livello 2","2 cuori in regalo a tutti"]
-const pagine=["Classifiche","Record","Server"]
+const titoli=[["d","Custode","Punti donati","Può donare 100 punti in più al giorno"],["m","Cacciatore","Mostri uccisi","Subisce meno danni dai mostri"],["p","Minatore","Pietra minata","Vede al buio sottoterra"],["f","Pescatore","Pesci pescati","Nuota molto più veloce"]]
+const pagine=["Settimana","Totali","Record","Server"]
 let pagina=0
 const giri=600000
 let dati=null,vista="d",aperto=null
@@ -193,6 +196,17 @@ function record(){
   }
   $("pag1").replaceChildren(o)
 }
+function settimana(){
+  const p=$("pag3")
+  p.replaceChildren(el("p","sec","Se superi chi ha il titolo, passa a te. A fine capitolo chi l'ha tenuto più a lungo riceve 1 cuore, poi si riparte da zero. Massimo un titolo a testa."))
+  titoli.forEach(([k,n,cosa,van],i)=>{
+    const h=el("h2","sez",n),ora=dati.g.find(g=>g.o==k),o=el("ol"),v=dati.g.filter(g=>g.w[i]>0||g.h[i]>0).sort((a,b)=>b.w[i]-a.w[i]).slice(0,5)
+    p.append(h,el("p","sec",`${cosa}. ${van}.`))
+    if(ora)p.append(el("p","tit",`Titolo in mano a ${ora.n}`))
+    v.forEach((g,j)=>{const li=el("li"),b=el("div","riga");const nm=el("span","nome",g.n);if(g.h[i])nm.append(el("small","",`Titolo tenuto per ${ore(g.h[i])}`));b.append(el("span","pos"+(j?"":" uno"),j+1),faccia(g),nm,el("span","val",num(g.w[i])));li.append(b);o.append(li)})
+    p.append(v.length?o:el("p","",ora?"Nessuno ha ancora fatto punti questa settimana.":"Ancora nessuno, il posto è libero."))
+  })
+}
 function server(){
   const a=dati.albero,p=$("pag2"),o=el("ol"),e=el("ol","sez"),c=dati.capitolo
   p.replaceChildren(el("h2","",a>=5?"Albero al livello massimo":`Albero al livello ${a}`))
@@ -201,7 +215,7 @@ function server(){
     i.style.width=Math.min(100,dati.punti/costi[a]*100)+"%"
     b.append(i);p.append(b,el("p","sec",`${num(dati.punti)} punti su ${num(costi[a])} per il livello ${a+1}`))
   }
-  doti.forEach((t,i)=>{const li=el("li","liv"+(i<a?" si":""));li.append(el("span","pos",i+1),el("span","",t),el("span","",i<a?"Attivo":`${num(costi[i])} punti`));o.append(li)})
+  doti.forEach((t,i)=>{const li=el("li","liv"+(i<a?" si":""));li.append(el("span","pos",i+1),el("span","",t),el("span","",i<a?"Attivo":i>1&&c<i?`Dal capitolo ${i}`:`${num(costi[i])} punti`));o.append(li)})
   p.append(o)
   const h=el("h2","sez",`Capitolo ${c}`)
   p.append(h,el("p","sec",`Nether ${c>=2?"aperto":"chiuso fino al capitolo 2"}, End ${c>=3?"aperto":"chiuso fino al capitolo 3"}.`))
@@ -214,15 +228,17 @@ function server(){
 function disegna(){
   bottoni("tab",pagine,pagina,i=>pagina=i)
   bottoni("voci",viste.map(v=>v[1]),viste.findIndex(v=>v[0]==vista),i=>vista=viste[i][0])
-  for(let i=0;i<3;i++)$("pag"+i).hidden=i!=pagina
-  if(pagina==1)return record()
-  if(pagina==2)return server()
+  ;["pag3","pag0","pag1","pag2"].forEach((k,i)=>$(k).hidden=i!=pagina)
+  if(pagina==0)return settimana()
+  if(pagina==2)return record()
+  if(pagina==3)return server()
   const q=$("cerca").value.trim().toLowerCase()
   const r=ordina(vista).filter(g=>g.n.toLowerCase().includes(q))
   $("righe").replaceChildren(...r.map(g=>{
     const li=el("li"),b=el("button","riga"),n=el("span","nome",g.n),p=posto(g,vista)
     b.type="button";b.setAttribute("aria-expanded",aperto==g.n)
-    n.append(el("small","",`${nomeess(g)} livello ${g.l}`))
+    const tt=titoli.find(t=>t[0]==g.o)
+    n.append(el("small","",`${tt?tt[1]+", ":""}${nomeess(g)} livello ${g.l}`))
     const v=viste.find(v=>v[0]==vista)[2](g)
     b.append(el("span","pos"+(p==1?" uno":""),p),faccia(g),n,el("span","val",v))
     b.onclick=()=>{aperto=aperto==g.n?null:g.n;disegna()}
@@ -233,7 +249,7 @@ function disegna(){
   $("vuoto").hidden=r.length>0
 }
 function mostra(d){
-  for(const g of d.g)for(const [k] of viste)g[k]=Number(g[k])||0
+  for(const g of d.g){for(const [k] of viste)g[k]=Number(g[k])||0;for(const k of ["w","h"])g[k]=[0,1,2,3].map(i=>Number(g[k]?.[i])||0)}
   dati=d
   $("stato").textContent=`${unita(d.g.length,"giocatore","giocatori")}, albero al livello ${d.albero} su 5, capitolo ${d.capitolo}.`
   $("data").textContent="Aggiornata il "+new Date(d.quando).toLocaleString("it-IT",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})
