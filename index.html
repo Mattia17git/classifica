@@ -120,10 +120,11 @@ const viste=[
 ["x","Morti",g=>unita(g.x,"morte","morti"),"È morto più volte"]]
 const costi=[500,1500,6000,15000,30000]
 const doti=["Vicino all'albero ti curi da solo","Le Essenze salgono il 50% più in fretta","Morendo non perdi più livelli di Essenza","L'Essenza degli amici vicini vale come livello 2","2 cuori in regalo a tutti"]
-const titoli=[["d","Custode","Punti donati","Può donare 100 punti in più al giorno"],["m","Cacciatore","Mostri uccisi","Subisce meno danni dai mostri"],["p","Minatore","Pietra minata","Vede al buio sottoterra"],["f","Pescatore","Pesci pescati","Nuota molto più veloce"]]
+const titoli=[["d","Custode","Punti donati","Può donare 100 punti in più al giorno"],["m","Cacciatore","Mostri uccisi","Subisce meno danni dai mostri"],["p","Minatore","Pietra minata","A volte trova minerali dentro la pietra"],["f","Pescatore","Pesci pescati","Nuota molto più veloce"]]
 const pagine=["Settimana","Totali","Record","Server"]
 let pagina=0
 const giri=600000
+const segreto=null
 let dati=null,vista="d",aperto=null
 const num=n=>Number(n).toLocaleString("it-IT",{maximumFractionDigits:0})
 const b64=b=>{let s="";for(const x of new Uint8Array(b))s+=String.fromCharCode(x);return btoa(s)}
@@ -256,7 +257,29 @@ function mostra(d){
   $("porta").hidden=true;$("lista").hidden=false
   disegna()
 }
+let nomefile=null,timer=null
+async function diretta(){
+  const r=await fetch(nomefile,{cache:"no-store",headers:{Range:"bytes=-40000"}})
+  if(!r.ok)throw 0
+  for(const l of (await r.text()).split("\n").reverse()){
+    try{const d=leggi(l);d.quando=Date.parse(r.headers.get("last-modified"))||Date.now();return d}catch{}
+  }
+  throw 0
+}
+async function entravivo(pass,zitto){
+  try{nomefile=(await apri(segreto,pass)).f}
+  catch{try{localStorage.removeItem("radici")}catch{};$("errore").textContent="Passcode sbagliato.";return}
+  try{localStorage.setItem("radici",pass)}catch{}
+  try{mostra(await diretta())}
+  catch{if(!zitto)$("errore").textContent="Ancora nessun dato: entra qualcuno sul server e riprova tra un minuto.";return}
+  clearInterval(timer)
+  timer=setInterval(async()=>{
+    if(!dati||document.hidden)return
+    try{mostra(await diretta())}catch{$("data").textContent="Il server non risponde, questi sono gli ultimi dati."}
+  },30000)
+}
 async function entra(pass,zitto){
+  if(segreto)return entravivo(pass,zitto)
   let f
   const qui=["dati.json"],h=location.hostname
   if(h.endsWith(".github.io"))qui.unshift(`https://raw.githubusercontent.com/${h.split(".")[0]}/${location.pathname.split("/")[1]}/HEAD/dati.json`)
