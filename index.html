@@ -30,7 +30,7 @@ textarea{min-height:150px;font:14px/1.4 ui-monospace,monospace}
 .vai{background:var(--acc);color:#2a1119;border:0;border-radius:4px;padding:12px 18px;font-weight:700;justify-self:start}
 .err{color:#ffb3a8;min-height:1.5em}
 .stato{margin:14px 0 28px}
-.tab{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--sup);padding:4px;border-radius:6px;margin-bottom:20px}
+.tab{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:var(--sup);padding:4px;border-radius:6px;margin-bottom:20px}
 .voci{display:flex;flex-wrap:wrap;gap:6px}
 .voci button{background:none;border:2px solid var(--lin);border-radius:4px;padding:6px 12px;color:var(--sec)}
 .voci button[aria-pressed=true]{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
@@ -41,6 +41,9 @@ textarea{min-height:150px;font:14px/1.4 ui-monospace,monospace}
 .liv.si{color:var(--tx)}
 .sez{margin-top:36px}
 .tit{color:var(--acc)}
+.nota{border-bottom:1px solid var(--lin);padding:20px 4px}
+.nota ul{margin:10px 0 0;padding-left:20px}
+.nota li{border:0;padding:3px 0}
 .tab button{background:none;border:0;border-radius:4px;padding:10px 4px;color:var(--sec)}
 .tab button[aria-pressed=true]{background:var(--su2);color:var(--tx);font-weight:700}
 #cerca{margin:12px 0}
@@ -62,7 +65,7 @@ dt{color:var(--sec)}
 dd{margin:0}
 .piede{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;align-items:center}
 .link{background:none;border:0;padding:4px 0;color:var(--acc);text-decoration:underline}
-@media(max-width:480px){.info{padding-left:4px}.riga{grid-template-columns:26px 36px 1fr auto;gap:10px}.tab button{font-size:15px}}
+@media(max-width:480px){.info{padding-left:4px}.riga{grid-template-columns:26px 36px 1fr auto;gap:10px}.tab button{font-size:14px;padding:10px 0}}
 </style>
 </head>
 <body>
@@ -89,6 +92,7 @@ dd{margin:0}
 </div>
 <div id="pag1" hidden></div>
 <div id="pag2" hidden></div>
+<div id="pag4" hidden></div>
 <div class="piede sec"><span id="data"></span><button class="link" id="esci">Esci</button></div>
 </section>
 <section id="gestione" hidden>
@@ -110,10 +114,14 @@ const ore=t=>t<60?`${num(t)} min`:`${num(Math.floor(t/60))} h ${t%60?`${t%60} mi
 const viste=[
 ["d","Donato",g=>unita(g.d,"punto","punti"),"Ha donato di più all'albero"],
 ["p","Pietra",g=>unita(g.p,"blocco","blocchi"),"Ha minato più pietra"],
+["lg","Legna",g=>unita(g.lg,"tronco","tronchi"),"Ha tagliato più legna"],
+["fe","Ferro",g=>unita(g.fe,"minerale","minerali"),"Ha minato più ferro"],
 ["i","Diamanti",g=>unita(g.i,"minerale","minerali"),"Ha trovato più diamanti"],
 ["m","Mostri",g=>unita(g.m,"ucciso","uccisi"),"Ha ucciso più mostri"],
 ["b","Boss",g=>unita(g.b,"boss","boss"),"Ha partecipato a più boss"],
+["pi","Raccolto",g=>unita(g.pi,"pianta","piante"),"Ha raccolto più piante mature"],
 ["f","Pesca",g=>unita(g.f,"pesce","pesci"),"Ha pescato di più"],
+["mi","Missioni",g=>unita(g.mi,"missione","missioni"),"Ha completato più missioni"],
 ["t","Tempo",g=>ore(g.t),"Ha giocato più a lungo"],
 ["c","Cuori",g=>unita(g.c,"cuore","cuori"),"Ha più cuori"],
 ["l","Essenza",g=>`Livello ${g.l}`,"Ha l'Essenza più alta"],
@@ -121,7 +129,11 @@ const viste=[
 const costi=[500,1500,6000,15000,30000]
 const doti=["Vicino all'albero ti curi da solo","Le Essenze salgono il 50% più in fretta","Morendo non perdi più livelli di Essenza","L'Essenza degli amici vicini vale come livello 2","2 cuori in regalo a tutti"]
 const titoli=[["d","Custode","Punti donati","Una volta al giorno muore senza perdere il cuore"],["m","Cacciatore","Mostri uccisi","Subisce meno danni dai mostri"],["p","Minatore","Pietra minata","A volte trova minerali dentro la pietra"],["f","Pescatore","Pesci pescati","Nuota molto più veloce"]]
-const pagine=["Settimana","Totali","Record","Server"]
+const note=[
+["30 dicembre","Nether spostato e più statistiche",["Il Nether apre l'11 gennaio, l'End resta alla quarta settimana.","Sul sito ci sono legna, ferro, piante raccolte e missioni completate.","È arrivata questa pagina delle notizie."]],
+["29 dicembre","Titoli, missioni e menu",["Chi è primo in una gara della settimana ha un titolo con un vantaggio. Se lo superi, passa a te.","Con /titoli scegli quale tenere, se ne puoi avere più di uno.","Le missioni ora sono 11 e girano: del giorno, della settimana e di gruppo.","Con /menu apri una finestra con tutti i comandi.","Raccolto è rifatta: mangiando recuperi vita e i campi si ripiantano da soli.","L'albero e le Essenze costano di più, e si donano circa 300 punti al giorno.","Con /missioni vedi anche quanti cuori hai già preso."]],
+["28 dicembre","Si comincia",["Apre il server con cuori, Essenze, capitoli e l'albero allo spawn.","L'albero accetta le risorse e cambia aspetto a ogni livello.","Si può cambiare Essenza pagando 2 cuori.","Arriva la classifica sul sito."]]]
+const pagine=["Settimana","Totali","Record","Server","Notizie"]
 let pagina=0
 const giri=600000
 const segreto=null
@@ -199,7 +211,7 @@ function record(){
 }
 function settimana(){
   const p=$("pag3")
-  p.replaceChildren(el("p","sec","Se superi chi ha il titolo, passa a te. A fine capitolo chi l'ha tenuto più a lungo riceve 1 cuore, poi si riparte da zero. Massimo un titolo a testa."))
+  p.replaceChildren(el("p","sec","Se superi chi ha il titolo, passa a te. A fine settimana chi l'ha tenuto più a lungo riceve 1 cuore, poi si riparte da zero. Massimo un titolo a testa."))
   titoli.forEach(([k,n,cosa,van],i)=>{
     const h=el("h2","sez",n),ora=dati.g.find(g=>g.o==k),o=el("ol"),v=dati.g.filter(g=>g.w[i]>0||g.h[i]>0).sort((a,b)=>b.w[i]-a.w[i]).slice(0,5)
     p.append(h,el("p","sec",`${cosa}. ${van}.`))
@@ -207,6 +219,20 @@ function settimana(){
     v.forEach((g,j)=>{const li=el("li"),b=el("div","riga");const nm=el("span","nome",g.n);if(g.h[i])nm.append(el("small","",`Titolo tenuto per ${ore(g.h[i])}`));b.append(el("span","pos"+(j?"":" uno"),j+1),faccia(g),nm,el("span","val",num(g.w[i])));li.append(b);o.append(li)})
     p.append(v.length?o:el("p","",ora?"Nessuno ha ancora fatto punti questa settimana.":"Ancora nessuno, il posto è libero."))
   })
+}
+function notizie(){
+  const p=$("pag4"),an=Array.isArray(dati.an)?dati.an:[]
+  p.replaceChildren()
+  if(an.length){
+    p.append(el("h2","","Annunci"))
+    for(const [d,t] of an){const n=el("div","nota");n.append(el("p","sec",d),el("p","",String(t).replace(/&[0-9a-fk-or]/gi,"")));p.append(n)}
+  }
+  p.append(el("h2",an.length?"sez":"","Novità del server"))
+  for(const [d,t,v] of note){
+    const n=el("div","nota"),u=el("ul")
+    for(const x of v)u.append(el("li","",x))
+    n.append(el("p","sec",d),el("p","nome",t),u);p.append(n)
+  }
 }
 function server(){
   const a=dati.albero,p=$("pag2"),o=el("ol"),e=el("ol","sez"),c=dati.capitolo
@@ -229,10 +255,11 @@ function server(){
 function disegna(){
   bottoni("tab",pagine,pagina,i=>pagina=i)
   bottoni("voci",viste.map(v=>v[1]),viste.findIndex(v=>v[0]==vista),i=>vista=viste[i][0])
-  ;["pag3","pag0","pag1","pag2"].forEach((k,i)=>$(k).hidden=i!=pagina)
+  ;["pag3","pag0","pag1","pag2","pag4"].forEach((k,i)=>$(k).hidden=i!=pagina)
   if(pagina==0)return settimana()
   if(pagina==2)return record()
   if(pagina==3)return server()
+  if(pagina==4)return notizie()
   const q=$("cerca").value.trim().toLowerCase()
   const r=ordina(vista).filter(g=>g.n.toLowerCase().includes(q))
   $("righe").replaceChildren(...r.map(g=>{
